@@ -12,7 +12,7 @@
 
 - Keep all application work inside `agentos-hub/` on branch `codex/agentos-hub-mvp`.
 - Use `pnpm`; retain the committed `pnpm-lock.yaml` as the only dependency lockfile.
-- Connect to the confirmed Nhost project only with `NHOST_SUBDOMAIN=bdteldypylaspmshvuth` and `NHOST_REGION=eu-central-1`.
+- Connect to the confirmed Nhost project only with `NEXT_PUBLIC_NHOST_SUBDOMAIN=bdteldypylaspmshvuth` and `NEXT_PUBLIC_NHOST_REGION=eu-central-1`.
 - Never expose `NHOST_ADMIN_SECRET`, a database password or `OPENAI_API_KEY` to browser code or `NEXT_PUBLIC_` variables.
 - Browser data access must use authenticated Hasura GraphQL requests; Hasura permissions enforce the team boundary.
 - Treat external, write and critical tools as approval-required unless the saved agent policy explicitly allows the request.
@@ -75,7 +75,7 @@ agentos-hub/
 - Remove: `supabase/config.toml`
 
 **Interfaces:**
-- Produces `parsePublicEnv(input): { NHOST_SUBDOMAIN: string; NHOST_REGION: string }`.
+- Produces `parsePublicEnv(input): { NEXT_PUBLIC_NHOST_SUBDOMAIN: string; NEXT_PUBLIC_NHOST_REGION: string }`.
 - Produces `createBrowserNhostClient()` and `createServerNhostClient()`.
 
 - [ ] **Step 1: Write the failing Nhost environment tests**
@@ -86,13 +86,13 @@ import { parsePublicEnv } from '@/lib/env';
 
 describe('parsePublicEnv', () => {
   it('accepts a Nhost subdomain and AWS region', () => {
-    expect(parsePublicEnv({ NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth', NHOST_REGION: 'eu-central-1' }))
-      .toEqual({ NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth', NHOST_REGION: 'eu-central-1' });
+    expect(parsePublicEnv({ NEXT_PUBLIC_NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth', NEXT_PUBLIC_NHOST_REGION: 'eu-central-1' }))
+      .toEqual({ NEXT_PUBLIC_NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth', NEXT_PUBLIC_NHOST_REGION: 'eu-central-1' });
   });
 
   it('rejects an invalid region', () => {
-    expect(() => parsePublicEnv({ NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth', NHOST_REGION: 'berlin' }))
-      .toThrow('NHOST_REGION');
+    expect(() => parsePublicEnv({ NEXT_PUBLIC_NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth', NEXT_PUBLIC_NHOST_REGION: 'berlin' }))
+      .toThrow('NEXT_PUBLIC_NHOST_REGION');
   });
 });
 ```
@@ -115,8 +115,8 @@ pnpm add @nhost/nhost-js
 Set `.env.example` to the following exact variable groups:
 
 ```dotenv
-NHOST_SUBDOMAIN=bdteldypylaspmshvuth
-NHOST_REGION=eu-central-1
+NEXT_PUBLIC_NHOST_SUBDOMAIN=bdteldypylaspmshvuth
+NEXT_PUBLIC_NHOST_REGION=eu-central-1
 NHOST_ADMIN_SECRET=
 OPENAI_API_KEY=
 OPENAI_MODEL=gpt-4.1-mini
@@ -131,8 +131,8 @@ AGENTOS_WORKER_POLL_INTERVAL_MS=1000
 import { z } from 'zod';
 
 const publicEnvSchema = z.object({
-  NHOST_SUBDOMAIN: z.string().regex(/^[a-z0-9]+$/),
-  NHOST_REGION: z.enum(['eu-central-1']),
+  NEXT_PUBLIC_NHOST_SUBDOMAIN: z.string().regex(/^[a-z0-9]+$/),
+  NEXT_PUBLIC_NHOST_REGION: z.enum(['eu-central-1']),
 });
 
 export function parsePublicEnv(input: unknown) {

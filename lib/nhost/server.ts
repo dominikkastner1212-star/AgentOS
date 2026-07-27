@@ -39,12 +39,12 @@ function createCookieStorage(cookieStore: Awaited<ReturnType<typeof cookies>>): 
 }
 
 export async function createServerNhostClient() {
-  const { NHOST_SUBDOMAIN, NHOST_REGION } = parsePublicEnv(process.env);
+  const { NEXT_PUBLIC_NHOST_SUBDOMAIN, NEXT_PUBLIC_NHOST_REGION } = parsePublicEnv(process.env);
   const cookieStore = await cookies();
 
   return createServerClient({
-    subdomain: NHOST_SUBDOMAIN,
-    region: NHOST_REGION,
+    subdomain: NEXT_PUBLIC_NHOST_SUBDOMAIN,
+    region: NEXT_PUBLIC_NHOST_REGION,
     storage: createCookieStorage(cookieStore),
   });
 }
