@@ -1,0 +1,36 @@
+table:
+  schema: public
+  name: knowledge_sources
+object_relationships:
+  - name: team
+    using:
+      foreign_key_constraint_on: team_id
+array_relationships:
+  - name: chunks
+    using:
+      foreign_key_constraint_on:
+        column: source_id
+        table: {schema: public, name: knowledge_chunks}
+select_permissions:
+  - role: user
+    permission:
+      columns: [id, team_id, title, source_type, storage_path, raw_text, status, assigned_agent_ids, error, created_by, created_at, updated_at]
+      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+insert_permissions:
+  - role: user
+    permission:
+      columns: [team_id, title, source_type, storage_path, raw_text, assigned_agent_ids, created_by]
+      check:
+        _and:
+          - created_by: {_eq: X-Hasura-User-Id}
+          - team: {members: {user_id: {_eq: X-Hasura-User-Id}}}
+update_permissions:
+  - role: user
+    permission:
+      columns: [title, storage_path, raw_text, status, assigned_agent_ids, error]
+      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      check: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+delete_permissions:
+  - role: user
+    permission:
+      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}

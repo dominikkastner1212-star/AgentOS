@@ -1,0 +1,6 @@
+function:
+  schema: public
+  name: search_knowledge
+configuration: {}
+permissions:
+  - role: user

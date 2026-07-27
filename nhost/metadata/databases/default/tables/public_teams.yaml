@@ -1,0 +1,51 @@
+table:
+  schema: public
+  name: teams
+array_relationships:
+  - name: members
+    using:
+      foreign_key_constraint_on:
+        column: team_id
+        table:
+          schema: public
+          name: team_members
+  - name: agents
+    using:
+      foreign_key_constraint_on:
+        column: team_id
+        table:
+          schema: public
+          name: agents
+select_permissions:
+  - role: user
+    permission:
+      columns: [id, name, slug, created_by, created_at, updated_at]
+      filter:
+        members:
+          user_id:
+            _eq: X-Hasura-User-Id
+update_permissions:
+  - role: user
+    permission:
+      columns: [name, slug]
+      filter:
+        members:
+          user_id:
+            _eq: X-Hasura-User-Id
+          role:
+            _in: [owner, admin]
+      check:
+        members:
+          user_id:
+            _eq: X-Hasura-User-Id
+          role:
+            _in: [owner, admin]
+delete_permissions:
+  - role: user
+    permission:
+      filter:
+        members:
+          user_id:
+            _eq: X-Hasura-User-Id
+          role:
+            _eq: owner

@@ -1,0 +1,38 @@
+table:
+  schema: public
+  name: task_runs
+object_relationships:
+  - name: team
+    using:
+      foreign_key_constraint_on: team_id
+  - name: task
+    using:
+      manual_configuration:
+        remote_table: {schema: public, name: tasks}
+        column_mapping: {team_id: team_id, task_id: id}
+array_relationships:
+  - name: steps
+    using:
+      foreign_key_constraint_on:
+        column: run_id
+        table: {schema: public, name: run_steps}
+select_permissions:
+  - role: user
+    permission:
+      columns: [id, team_id, task_id, agent_id, status, attempt, input_tokens, output_tokens, cost_cents, started_at, completed_at, error, result, created_at, updated_at]
+      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+insert_permissions:
+  - role: user
+    permission:
+      columns: [team_id, task_id, agent_id, status, attempt]
+      check: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+update_permissions:
+  - role: user
+    permission:
+      columns: [status, input_tokens, output_tokens, cost_cents, started_at, completed_at, error, result]
+      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      check: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+delete_permissions:
+  - role: user
+    permission:
+      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
