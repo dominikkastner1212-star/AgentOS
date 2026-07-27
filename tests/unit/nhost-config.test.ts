@@ -9,10 +9,15 @@ const nextMocks = vi.hoisted(() => ({
   cookies: vi.fn(),
 }));
 
+const envMocks = vi.hoisted(() => ({
+  parsePublicEnv: vi.fn((input: Record<string, string | undefined>) => input),
+}));
+
 const originalNhostSubdomain = process.env.NEXT_PUBLIC_NHOST_SUBDOMAIN;
 const originalNhostRegion = process.env.NEXT_PUBLIC_NHOST_REGION;
 
 vi.mock('@nhost/nhost-js', () => nhostMocks);
+vi.mock('@/lib/env', () => envMocks);
 vi.mock('next/headers', () => nextMocks);
 
 import { createBrowserNhostClient } from '@/lib/nhost/browser';
@@ -45,6 +50,10 @@ describe('Nhost client configuration', () => {
     expect(nhostMocks.createClient).toHaveBeenCalledWith({
       subdomain: 'bdteldypylaspmshvuth',
       region: 'eu-central-1',
+    });
+    expect(envMocks.parsePublicEnv).toHaveBeenCalledWith({
+      NEXT_PUBLIC_NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth',
+      NEXT_PUBLIC_NHOST_REGION: 'eu-central-1',
     });
   });
 
