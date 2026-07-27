@@ -57,6 +57,25 @@ async function readContractArtifact(filePath: string) {
   return readFile(filePath, 'utf8');
 }
 
+function tableBody(schema: string, table: string) {
+  const match = schema.match(new RegExp(`CREATE TABLE public\\.${table}\\s*\\(([\\s\\S]*?)\\n\\);`));
+
+  if (!match) {
+    throw new Error(`Missing CREATE TABLE body for ${table}.`);
+  }
+
+  return match[1];
+}
+
+function normalizedColumns(columns: string) {
+  return columns.split(',').map((column) => column.trim()).join(', ');
+}
+
+function hasMatchingUniqueKey(tableDefinition: string, columns: string) {
+  const normalized = normalizedColumns(columns).replaceAll('(', '\\(').replaceAll(')', '\\)');
+  return new RegExp(`(?:PRIMARY KEY|UNIQUE)\\s*\\(${normalized}\\)`).test(tableDefinition);
+}
+
 async function userGraphql(query: string) {
   const endpoint = process.env.NHOST_TEST_GRAPHQL_ENDPOINT;
   const accessToken = process.env.NHOST_TEST_USER_ACCESS_TOKEN;
@@ -145,6 +164,26 @@ describe('Nhost schema and Hasura team-boundary contract', () => {
     expect(schema).toContain('FOREIGN KEY (team_id, parent_task_id) REFERENCES public.tasks(team_id, id)');
     expect(schema).toContain('ON DELETE SET NULL (parent_task_id)');
     expect(schema).not.toContain('parent_task_id uuid REFERENCES public.tasks(id)');
+  });
+
+  it('gives every composite foreign key a matching composite unique target', async () => {
+    const schema = await readContractArtifact(schemaMigrationPath);
+    const compositeForeignKeys = [...schema.matchAll(
+      /FOREIGN KEY\s*\(([^)]+)\)\s*REFERENCES\s+public\.([a-z_]+)\s*\(([^)]+)\)/g,
+    )];
+
+    expect(compositeForeignKeys.length).toBeGreaterThan(0);
+
+    for (const [, localColumns, targetTable, targetColumns] of compositeForeignKeys) {
+      const localColumnCount = normalizedColumns(localColumns).split(',').length;
+
+      if (localColumnCount > 1) {
+        expect(
+          hasMatchingUniqueKey(tableBody(schema, targetTable), targetColumns),
+          `${targetTable} must expose a unique key for (${normalizedColumns(targetColumns)})`,
+        ).toBe(true);
+      }
+    }
   });
 
   it('maps Hasura collection relationships with both team and record identifiers', async () => {

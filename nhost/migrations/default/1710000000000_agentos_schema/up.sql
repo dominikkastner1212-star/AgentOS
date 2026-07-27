@@ -165,6 +165,7 @@ CREATE TABLE public.knowledge_sources (
   created_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
+  UNIQUE (team_id, id),
   CHECK (storage_path IS NOT NULL OR raw_text IS NOT NULL)
 );
 
