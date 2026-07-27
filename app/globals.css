@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light;
+  --app-background: #f7f7f0;
+  --surface: #ffffff;
+  --ink: #182219;
+  --muted: #647064;
+  --line: #dce5d8;
+  --signature: #21ff18;
+}
+
+* { box-sizing: border-box; }
+
+html, body { min-height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--app-background);
+  color: var(--ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button, input, textarea, select { font: inherit; }
+
+:focus-visible { outline: 3px solid var(--signature); outline-offset: 3px; }
