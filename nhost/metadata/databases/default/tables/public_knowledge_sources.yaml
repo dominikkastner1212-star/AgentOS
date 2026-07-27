@@ -8,9 +8,9 @@ object_relationships:
 array_relationships:
   - name: chunks
     using:
-      foreign_key_constraint_on:
-        column: source_id
-        table: {schema: public, name: knowledge_chunks}
+      manual_configuration:
+        remote_table: {schema: public, name: knowledge_chunks}
+        column_mapping: {team_id: team_id, id: source_id}
 select_permissions:
   - role: user
     permission:
@@ -23,14 +23,14 @@ insert_permissions:
       check:
         _and:
           - created_by: {_eq: X-Hasura-User-Id}
-          - team: {members: {user_id: {_eq: X-Hasura-User-Id}}}
+          - team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}
 update_permissions:
   - role: user
     permission:
       columns: [title, storage_path, raw_text, status, assigned_agent_ids, error]
-      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
-      check: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      filter: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}}
+      check: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}}
 delete_permissions:
   - role: user
     permission:
-      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      filter: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}}

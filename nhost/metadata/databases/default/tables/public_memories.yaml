@@ -14,14 +14,14 @@ insert_permissions:
   - role: user
     permission:
       columns: [team_id, agent_id, content, metadata]
-      check: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      check: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}}
 update_permissions:
   - role: user
     permission:
       columns: [content, metadata]
-      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
-      check: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      filter: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}}
+      check: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}}
 delete_permissions:
   - role: user
     permission:
-      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      filter: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}}

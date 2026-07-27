@@ -28,6 +28,30 @@ const teamsMetadataPath = path.join(
   projectRoot,
   'nhost/metadata/databases/default/tables/public_teams.yaml',
 );
+const teamMembersMetadataPath = path.join(
+  projectRoot,
+  'nhost/metadata/databases/default/tables/public_team_members.yaml',
+);
+const tasksMetadataPath = path.join(
+  projectRoot,
+  'nhost/metadata/databases/default/tables/public_tasks.yaml',
+);
+const taskRunsMetadataPath = path.join(
+  projectRoot,
+  'nhost/metadata/databases/default/tables/public_task_runs.yaml',
+);
+const runStepsMetadataPath = path.join(
+  projectRoot,
+  'nhost/metadata/databases/default/tables/public_run_steps.yaml',
+);
+const approvalsMetadataPath = path.join(
+  projectRoot,
+  'nhost/metadata/databases/default/tables/public_approvals.yaml',
+);
+const knowledgeSourcesMetadataPath = path.join(
+  projectRoot,
+  'nhost/metadata/databases/default/tables/public_knowledge_sources.yaml',
+);
 
 async function readContractArtifact(filePath: string) {
   return readFile(filePath, 'utf8');
@@ -112,6 +136,51 @@ describe('Nhost schema and Hasura team-boundary contract', () => {
     expect(profiles).toContain('id:');
     expect(profiles).toContain('X-Hasura-User-Id');
     expect(`${agents}\n${knowledgeChunks}\n${profiles}`).not.toContain('role: anonymous');
+  });
+
+  it('uses valid composite foreign-key targets and prevents cross-team task parents', async () => {
+    const schema = await readContractArtifact(schemaMigrationPath);
+
+    expect(schema).toContain('UNIQUE (team_id, id)');
+    expect(schema).toContain('FOREIGN KEY (team_id, parent_task_id) REFERENCES public.tasks(team_id, id)');
+    expect(schema).toContain('ON DELETE SET NULL (parent_task_id)');
+    expect(schema).not.toContain('parent_task_id uuid REFERENCES public.tasks(id)');
+  });
+
+  it('maps Hasura collection relationships with both team and record identifiers', async () => {
+    const [agents, sources, tasks, runs] = await Promise.all([
+      readContractArtifact(agentsMetadataPath),
+      readContractArtifact(knowledgeSourcesMetadataPath),
+      readContractArtifact(tasksMetadataPath),
+      readContractArtifact(taskRunsMetadataPath),
+    ]);
+
+    for (const metadata of [agents, sources, tasks, runs]) {
+      expect(metadata).toContain('manual_configuration:');
+      expect(metadata).toContain('team_id: team_id');
+    }
+  });
+
+  it('limits operational writes to administrators and keeps worker-owned run state server-side', async () => {
+    const [agents, tasks, runs, steps, approvals, members] = await Promise.all([
+      readContractArtifact(agentsMetadataPath),
+      readContractArtifact(tasksMetadataPath),
+      readContractArtifact(taskRunsMetadataPath),
+      readContractArtifact(runStepsMetadataPath),
+      readContractArtifact(approvalsMetadataPath),
+      readContractArtifact(teamMembersMetadataPath),
+    ]);
+
+    for (const metadata of [agents, tasks, approvals]) {
+      expect(metadata).toContain('_in: [owner, admin]');
+    }
+
+    expect(runs).not.toContain('insert_permissions:');
+    expect(runs).not.toContain('update_permissions:');
+    expect(steps).not.toContain('insert_permissions:');
+    expect(steps).not.toContain('update_permissions:');
+    expect(members).toMatch(/role:\s*\n\s*_eq: owner/);
+    expect(members).toMatch(/user_id:\s*\n\s*_neq: X-Hasura-User-Id/);
   });
 
   it.skipIf(!hasIntegrationFixture)('returns the current team agent to a member', async () => {

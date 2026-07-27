@@ -21,35 +21,48 @@ insert_permissions:
       check:
         team:
           members:
-            user_id:
-              _eq: X-Hasura-User-Id
-            role:
-              _in: [owner, admin]
+            _and:
+              - user_id:
+                  _eq: X-Hasura-User-Id
+              - role:
+                  _eq: owner
 update_permissions:
   - role: user
     permission:
       columns: [role]
       filter:
-        team:
-          members:
-            user_id:
-              _eq: X-Hasura-User-Id
-            role:
-              _in: [owner, admin]
+        _and:
+          - user_id:
+              _neq: X-Hasura-User-Id
+          - team:
+              members:
+                _and:
+                  - user_id:
+                      _eq: X-Hasura-User-Id
+                  - role:
+                      _eq: owner
       check:
-        team:
-          members:
-            user_id:
-              _eq: X-Hasura-User-Id
-            role:
-              _in: [owner, admin]
+        _and:
+          - user_id:
+              _neq: X-Hasura-User-Id
+          - team:
+              members:
+                _and:
+                  - user_id:
+                      _eq: X-Hasura-User-Id
+                  - role:
+                      _eq: owner
 delete_permissions:
   - role: user
     permission:
       filter:
-        team:
-          members:
-            user_id:
-              _eq: X-Hasura-User-Id
-            role:
-              _in: [owner, admin]
+        _and:
+          - user_id:
+              _neq: X-Hasura-User-Id
+          - team:
+              members:
+                _and:
+                  - user_id:
+                      _eq: X-Hasura-User-Id
+                  - role:
+                      _eq: owner

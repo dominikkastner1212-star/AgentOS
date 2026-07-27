@@ -8,11 +8,13 @@ object_relationships:
 array_relationships:
   - name: tools
     using:
-      foreign_key_constraint_on:
-        column: agent_id
-        table:
+      manual_configuration:
+        remote_table:
           schema: public
           name: agent_tools
+        column_mapping:
+          team_id: team_id
+          id: agent_id
 select_permissions:
   - role: user
     permission:
@@ -29,8 +31,11 @@ insert_permissions:
       check:
         team:
           members:
-            user_id:
-              _eq: X-Hasura-User-Id
+            _and:
+              - user_id:
+                  _eq: X-Hasura-User-Id
+              - role:
+                  _in: [owner, admin]
 update_permissions:
   - role: user
     permission:
@@ -38,18 +43,27 @@ update_permissions:
       filter:
         team:
           members:
-            user_id:
-              _eq: X-Hasura-User-Id
+            _and:
+              - user_id:
+                  _eq: X-Hasura-User-Id
+              - role:
+                  _in: [owner, admin]
       check:
         team:
           members:
-            user_id:
-              _eq: X-Hasura-User-Id
+            _and:
+              - user_id:
+                  _eq: X-Hasura-User-Id
+              - role:
+                  _in: [owner, admin]
 delete_permissions:
   - role: user
     permission:
       filter:
         team:
           members:
-            user_id:
-              _eq: X-Hasura-User-Id
+            _and:
+              - user_id:
+                  _eq: X-Hasura-User-Id
+              - role:
+                  _in: [owner, admin]

@@ -27,17 +27,17 @@ insert_permissions:
       check:
         _and:
           - requested_by: {_eq: X-Hasura-User-Id}
-          - team: {members: {user_id: {_eq: X-Hasura-User-Id}}}
+          - team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}
 update_permissions:
   - role: user
     permission:
       columns: [status, decided_by, decision_note, decided_at]
-      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      filter: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}
       check:
         _and:
           - decided_by: {_eq: X-Hasura-User-Id}
-          - team: {members: {user_id: {_eq: X-Hasura-User-Id}}}
+          - team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}
 delete_permissions:
   - role: user
     permission:
-      filter: {team: {members: {user_id: {_eq: X-Hasura-User-Id}}}}
+      filter: {team: {members: {_and: [{user_id: {_eq: X-Hasura-User-Id}}, {role: {_in: [owner, admin]}}]}}

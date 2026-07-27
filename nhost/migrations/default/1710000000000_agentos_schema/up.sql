@@ -87,7 +87,7 @@ CREATE TABLE public.tasks (
   id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   team_id uuid NOT NULL REFERENCES public.teams(id) ON DELETE CASCADE,
   agent_id uuid,
-  parent_task_id uuid REFERENCES public.tasks(id) ON DELETE SET NULL,
+  parent_task_id uuid,
   title text NOT NULL CHECK (char_length(trim(title)) BETWEEN 1 AND 240),
   instructions text NOT NULL DEFAULT '',
   priority public.task_priority NOT NULL DEFAULT 'normal',
@@ -98,6 +98,8 @@ CREATE TABLE public.tasks (
   created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   FOREIGN KEY (team_id, agent_id) REFERENCES public.agents(team_id, id) ON DELETE RESTRICT,
+  UNIQUE (team_id, id),
+  FOREIGN KEY (team_id, parent_task_id) REFERENCES public.tasks(team_id, id) ON DELETE SET NULL (parent_task_id),
   CHECK ((status = 'completed' AND completed_at IS NOT NULL) OR status <> 'completed')
 );
 
