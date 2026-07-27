@@ -2,10 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { parsePublicEnv } from '@/lib/env';
 
 describe('parsePublicEnv', () => {
-  it('rejects an invalid Supabase URL', () => {
+  it('accepts the configured Nhost public environment', () => {
+    expect(parsePublicEnv({
+      NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth',
+      NHOST_REGION: 'eu-central-1',
+    })).toEqual({
+      NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth',
+      NHOST_REGION: 'eu-central-1',
+    });
+  });
+
+  it('rejects an unsupported Nhost region', () => {
     expect(() => parsePublicEnv({
-      NEXT_PUBLIC_SUPABASE_URL: 'not-a-url',
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'key',
-    })).toThrow('NEXT_PUBLIC_SUPABASE_URL');
+      NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth',
+      NHOST_REGION: 'berlin',
+    })).toThrow('NHOST_REGION');
   });
 });

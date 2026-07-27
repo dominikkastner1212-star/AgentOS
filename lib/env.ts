@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 const publicEnvSchema = z.object({
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  NHOST_SUBDOMAIN: z.string().regex(/^[a-z0-9]+$/),
+  NHOST_REGION: z.literal('eu-central-1'),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
