@@ -17,6 +17,9 @@ const agentosTableNames = [
 ] as const;
 
 type MetadataExport = {
+  sources?: Array<{
+    tables?: Array<{ table?: { name?: string; schema?: string } }>;
+  }>;
   metadata?: {
     sources?: Array<{
       tables?: Array<{ table?: { name?: string; schema?: string } }>;
@@ -78,7 +81,7 @@ async function metadataRequest<T>(body: unknown): Promise<T> {
 async function trackAgentosTables() {
   const exported = await metadataRequest<MetadataExport>({ args: {}, type: 'export_metadata' });
   const trackedTables = new Set(
-    exported.metadata?.sources
+    (exported.sources ?? exported.metadata?.sources)
       ?.flatMap((source) => source.tables ?? [])
       .filter((entry) => entry.table?.schema === 'public')
       .map((entry) => entry.table?.name)
