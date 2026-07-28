@@ -31,6 +31,7 @@ export function TaskForm({ agents }: { agents: TaskAgent[] }) {
     }
     event.currentTarget.reset();
     setSaved(true);
+    window.location.reload();
   }
 
   return <form className="task-form" onSubmit={submit}>

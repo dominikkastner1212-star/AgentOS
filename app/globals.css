@@ -146,6 +146,11 @@ button:disabled { cursor: not-allowed; opacity: 0.64; }
 .task-status--queued, .task-status--running { background: var(--signature-soft); color: #168912; }
 .task-status--blocked, .task-status--failed { background: var(--danger-soft); color: var(--danger); }
 .task-status--awaiting_approval { background: var(--attention-soft); color: var(--attention); }
+.task-result { max-width: 640px; border-left: 3px solid var(--signature); padding-left: 10px; white-space: pre-wrap; }
+.task-result--error { border-left-color: var(--danger); color: var(--danger); }
+.task-run-action { display: grid; gap: 6px; width: 100%; }
+.task-run-action .button { min-height: 34px; padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+.task-run-action .form-alert { max-width: 220px; margin: 0; padding: 7px; font-size: 11px; white-space: normal; }
 .task-form { display: grid; gap: 16px; }
 .task-form label { display: grid; gap: 7px; color: var(--ink-soft); font-size: 13px; font-weight: 750; }
 .task-form input, .task-form select, .task-form textarea { width: 100%; min-height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); padding: 9px 10px; }
