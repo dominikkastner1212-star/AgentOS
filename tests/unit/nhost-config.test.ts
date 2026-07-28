@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const nhostMocks = vi.hoisted(() => ({
   createClient: vi.fn(),
   createServerClient: vi.fn(),
+  MemoryStorage: vi.fn(),
 }));
 
 const nextMocks = vi.hoisted(() => ({
@@ -21,7 +22,7 @@ vi.mock('@/lib/env', () => envMocks);
 vi.mock('next/headers', () => nextMocks);
 
 import { createBrowserNhostClient } from '@/lib/nhost/browser';
-import { createServerNhostClient } from '@/lib/nhost/server';
+import { createResponseNhostClient, createServerNhostClient } from '@/lib/nhost/server';
 
 describe('Nhost client configuration', () => {
   beforeEach(() => {
@@ -47,10 +48,11 @@ describe('Nhost client configuration', () => {
   it('configures the browser client with the public Nhost environment', () => {
     createBrowserNhostClient();
 
-    expect(nhostMocks.createClient).toHaveBeenCalledWith({
+    expect(nhostMocks.createClient).toHaveBeenCalledWith(expect.objectContaining({
       subdomain: 'bdteldypylaspmshvuth',
       region: 'eu-central-1',
-    });
+      storage: expect.anything(),
+    }));
     expect(envMocks.parsePublicEnv).toHaveBeenCalledWith({
       NEXT_PUBLIC_NHOST_SUBDOMAIN: 'bdteldypylaspmshvuth',
       NEXT_PUBLIC_NHOST_REGION: 'eu-central-1',
@@ -59,9 +61,7 @@ describe('Nhost client configuration', () => {
 
   it('configures the server client with request cookies and no admin session', async () => {
     const cookieStore = {
-      delete: vi.fn(),
       get: vi.fn(),
-      set: vi.fn(),
     };
     nextMocks.cookies.mockResolvedValue(cookieStore);
 
@@ -78,5 +78,23 @@ describe('Nhost client configuration', () => {
 
     expect(cookieStore.get).toHaveBeenCalledWith('nhostSession');
     expect(options).not.toHaveProperty('configure');
+    expect(() => options.storage.set({})).toThrow('read-only');
+  });
+
+  it('persists a server session only as an HttpOnly same-site cookie owned by the response', () => {
+    const response = { cookies: { set: vi.fn(), delete: vi.fn() } };
+    const request = { cookies: { get: vi.fn() } };
+
+    createResponseNhostClient(request as never, response as never);
+
+    const [options] = nhostMocks.createServerClient.mock.calls[0];
+    options.storage.set({ accessToken: 'access', refreshToken: 'refresh' });
+
+    expect(response.cookies.set).toHaveBeenCalledWith(expect.objectContaining({
+      httpOnly: true,
+      name: 'nhostSession',
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    }));
   });
 });

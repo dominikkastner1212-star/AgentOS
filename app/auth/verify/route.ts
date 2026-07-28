@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { createServerNhostClient } from '@/lib/nhost/server';
-
-const refreshTokenPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { parseSessionHandoff } from '@/lib/auth/session-handoff';
+import { createResponseNhostClient } from '@/lib/nhost/server';
 
 function loginRedirect(request: NextRequest) {
   const url = new URL('/login', request.url);
@@ -10,19 +9,24 @@ function loginRedirect(request: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-export async function GET(request: NextRequest) {
-  const refreshToken = request.nextUrl.searchParams.get('refreshToken');
-
-  if (!refreshToken || !refreshTokenPattern.test(refreshToken)) {
-    return loginRedirect(request);
-  }
-
+export async function POST(request: NextRequest) {
+  let handoff: { refreshToken: string; next: string };
   try {
-    const nhost = await createServerNhostClient();
-    await nhost.auth.refreshToken({ refreshToken });
+    handoff = parseSessionHandoff(await request.json());
   } catch {
     return loginRedirect(request);
   }
 
-  return NextResponse.redirect(new URL('/dashboard', request.url));
+  try {
+    const response = NextResponse.json({ redirectTo: handoff.next });
+    const nhost = createResponseNhostClient(request, response);
+    await nhost.auth.refreshToken({ refreshToken: handoff.refreshToken });
+    return response;
+  } catch {
+    return loginRedirect(request);
+  }
+}
+
+export function GET(request: NextRequest) {
+  return loginRedirect(request);
 }

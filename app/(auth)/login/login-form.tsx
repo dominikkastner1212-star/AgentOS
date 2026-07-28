@@ -49,9 +49,19 @@ export function LoginForm() {
         return;
       }
 
-      const verifyUrl = new URL('/auth/verify', window.location.origin);
-      verifyUrl.searchParams.set('refreshToken', refreshToken);
-      window.location.replace(verifyUrl.toString());
+      const handoff = await fetch('/auth/verify', {
+        body: JSON.stringify({ refreshToken }),
+        headers: { 'content-type': 'application/json' },
+        method: 'POST',
+      });
+
+      if (!handoff.ok) {
+        setError('Die sichere Sitzungsübergabe ist fehlgeschlagen. Bitte melde dich erneut an.');
+        return;
+      }
+
+      const result = await handoff.json() as { redirectTo: string };
+      window.location.assign(result.redirectTo);
     } catch (submitError) {
       setError(getLoginError(submitError));
     } finally {

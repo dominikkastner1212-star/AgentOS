@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Bell, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 
 import { AppSidebar } from '@/components/navigation/app-sidebar';
@@ -22,9 +22,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             Alles läuft rund
           </div>
           <div className="topbar-actions">
-            <button className="icon-button" type="button" aria-label="Benachrichtigungen">
-              <Bell aria-hidden="true" size={19} />
-            </button>
             <Link className="button button--ink" href="/tasks">
               <Plus aria-hidden="true" size={18} />
               Neue Aufgabe

@@ -13,12 +13,6 @@ export async function requireUser(): Promise<User> {
     redirect('/login');
   }
 
-  const refreshedSession = await nhost.refreshSession(60);
-
-  if (!refreshedSession?.accessToken) {
-    redirect('/login');
-  }
-
   try {
     const response = await nhost.auth.getUser();
     return response.body;
