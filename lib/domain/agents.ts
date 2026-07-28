@@ -10,10 +10,10 @@ type AgentRow = {
   is_active: boolean;
   max_cost_cents: number;
   max_runtime_seconds: number;
-  max_tokens: number;
+  max_output_tokens: number;
   model: string;
   name: string;
-  permission_policy: { mode?: string } | null;
+  tool_policy: { mode?: string } | null;
   role: string;
   system_prompt: string;
   team_id: string;
@@ -21,7 +21,7 @@ type AgentRow = {
   updated_at: string;
 };
 
-const agentFields = `id team_id name role system_prompt model temperature max_runtime_seconds max_tokens max_cost_cents permission_policy is_active created_at updated_at`;
+const agentFields = `id team_id name role system_prompt model temperature max_runtime_seconds max_output_tokens max_cost_cents tool_policy is_active created_at updated_at`;
 
 function mapAgent(row: AgentRow): Agent {
   return {
@@ -30,10 +30,10 @@ function mapAgent(row: AgentRow): Agent {
     isActive: row.is_active,
     maxCostCents: row.max_cost_cents,
     maxRuntimeSeconds: row.max_runtime_seconds,
-    maxTokens: row.max_tokens,
+    maxTokens: row.max_output_tokens,
     model: row.model,
     name: row.name,
-    permissionMode: row.permission_policy?.mode === 'restricted' ? 'restricted' : 'confirm-critical',
+    permissionMode: row.tool_policy?.mode === 'restricted' ? 'restricted' : 'confirm-critical',
     role: agentRoleSchema.parse(row.role),
     systemPrompt: row.system_prompt,
     teamId: row.team_id,
@@ -69,10 +69,10 @@ export async function createAgent(input: AgentInput) {
       object: {
         max_cost_cents: input.maxCostCents,
         max_runtime_seconds: input.maxRuntimeSeconds,
-        max_tokens: input.maxTokens,
+        max_output_tokens: input.maxTokens,
         model: input.model,
         name: input.name,
-        permission_policy: { mode: input.permissionMode },
+        tool_policy: { mode: input.permissionMode },
         role: input.role,
         system_prompt: input.systemPrompt,
         team_id: teamId,
@@ -103,10 +103,10 @@ export async function updateAgent(agentId: string, input: AgentInput) {
       changes: {
         max_cost_cents: input.maxCostCents,
         max_runtime_seconds: input.maxRuntimeSeconds,
-        max_tokens: input.maxTokens,
+        max_output_tokens: input.maxTokens,
         model: input.model,
         name: input.name,
-        permission_policy: { mode: input.permissionMode },
+        tool_policy: { mode: input.permissionMode },
         role: input.role,
         system_prompt: input.systemPrompt,
         temperature: input.temperature,
