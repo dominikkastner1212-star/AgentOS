@@ -1,4 +1,4 @@
-import { createServerClient } from '@nhost/nhost-js';
+import { createServerClient, withAdminSession } from '@nhost/nhost-js';
 import type { SessionStorageBackend, StoredSession } from '@nhost/nhost-js/session';
 import { cookies } from 'next/headers';
 import type { NextRequest, NextResponse } from 'next/server';
@@ -20,6 +20,28 @@ function parseSession(serializedSession: string | undefined): StoredSession | nu
 function clientOptions(storage: SessionStorageBackend) {
   const { NEXT_PUBLIC_NHOST_SUBDOMAIN, NEXT_PUBLIC_NHOST_REGION } = parsePublicEnv(process.env);
   return { region: NEXT_PUBLIC_NHOST_REGION, storage, subdomain: NEXT_PUBLIC_NHOST_SUBDOMAIN };
+}
+
+export function createAdminNhostClient() {
+  const { NEXT_PUBLIC_NHOST_SUBDOMAIN, NEXT_PUBLIC_NHOST_REGION } = parsePublicEnv(process.env);
+  const adminSecret = process.env.NHOST_ADMIN_SECRET;
+
+  if (!adminSecret) {
+    throw new Error('NHOST_ADMIN_SECRET is required for server-side data operations.');
+  }
+
+  const storage: SessionStorageBackend = {
+    get: () => null,
+    remove: () => {},
+    set: () => {},
+  };
+
+  return createServerClient({
+    configure: [withAdminSession({ adminSecret })],
+    region: NEXT_PUBLIC_NHOST_REGION,
+    storage,
+    subdomain: NEXT_PUBLIC_NHOST_SUBDOMAIN,
+  });
 }
 
 export async function createServerNhostClient() {

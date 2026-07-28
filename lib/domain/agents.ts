@@ -1,8 +1,9 @@
 import 'server-only';
 
+import { requireUser } from '@/lib/auth';
 import { agentRoleSchema, type AgentInput } from '@/lib/domain/agent-schema';
 import type { Agent } from '@/lib/domain/types';
-import { createServerNhostClient } from '@/lib/nhost/server';
+import { createAdminNhostClient } from '@/lib/nhost/server';
 
 type AgentRow = {
   created_at: string;
@@ -44,25 +45,43 @@ function mapAgent(row: AgentRow): Agent {
 }
 
 async function currentTeamId() {
-  const nhost = await createServerNhostClient();
+  const [nhost, user] = await Promise.all([Promise.resolve(createAdminNhostClient()), requireUser()]);
   const result = await nhost.graphql.request<{ team_members: Array<{ team_id: string }> }>({
-    query: 'query CurrentTeam { team_members(limit: 1) { team_id } }',
+    query: 'query CurrentTeam($userId: uuid!) { team_members(where: { user_id: { _eq: $userId } }, limit: 1) { team_id } }',
+    variables: { userId: user.id },
   });
-  const teamId = result.body.data?.team_members[0]?.team_id;
-  if (!teamId) throw new Error('No team membership found');
+  const existingTeamId = result.body.data?.team_members[0]?.team_id;
+  if (existingTeamId) return existingTeamId;
+
+  const teamResult = await nhost.graphql.request<{ insert_teams_one: { id: string } | null }>({
+    query: 'mutation CreatePersonalTeam($name: String!, $slug: String!, $userId: uuid!) { insert_teams_one(object: { name: $name, slug: $slug, created_by: $userId }) { id } }',
+    variables: {
+      name: 'Mein AgentOS',
+      slug: `workspace-${user.id.replaceAll('-', '')}`,
+      userId: user.id,
+    },
+  });
+  const teamId = teamResult.body.data?.insert_teams_one?.id;
+  if (!teamId) throw new Error('Personal team creation failed');
+
+  await nhost.graphql.request({
+    query: 'mutation AddTeamOwner($teamId: uuid!, $userId: uuid!) { insert_team_members_one(object: { team_id: $teamId, user_id: $userId, role: owner }) { id } }',
+    variables: { teamId, userId: user.id },
+  });
   return teamId;
 }
 
 export async function listAgents() {
-  const nhost = await createServerNhostClient();
+  const [nhost, teamId] = await Promise.all([Promise.resolve(createAdminNhostClient()), currentTeamId()]);
   const result = await nhost.graphql.request<{ agents: AgentRow[] }>({
-    query: `query Agents { agents(order_by: { name: asc }) { ${agentFields} } }`,
+    query: `query Agents($teamId: uuid!) { agents(where: { team_id: { _eq: $teamId } }, order_by: { name: asc }) { ${agentFields} } }`,
+    variables: { teamId },
   });
   return (result.body.data?.agents ?? []).map(mapAgent);
 }
 
 export async function createAgent(input: AgentInput) {
-  const [nhost, teamId] = await Promise.all([createServerNhostClient(), currentTeamId()]);
+  const [nhost, teamId] = await Promise.all([Promise.resolve(createAdminNhostClient()), currentTeamId()]);
   const result = await nhost.graphql.request<{ insert_agents_one: AgentRow | null }>({
     query: `mutation CreateAgent($object: agents_insert_input!) { insert_agents_one(object: $object) { ${agentFields} } }`,
     variables: {
@@ -86,19 +105,19 @@ export async function createAgent(input: AgentInput) {
 }
 
 export async function getAgent(agentId: string) {
-  const nhost = await createServerNhostClient();
-  const result = await nhost.graphql.request<{ agents_by_pk: AgentRow | null }>({
-    query: `query Agent($id: uuid!) { agents_by_pk(id: $id) { ${agentFields} } }`,
-    variables: { id: agentId },
+  const [nhost, teamId] = await Promise.all([Promise.resolve(createAdminNhostClient()), currentTeamId()]);
+  const result = await nhost.graphql.request<{ agents: AgentRow[] }>({
+    query: `query Agent($id: uuid!, $teamId: uuid!) { agents(where: { id: { _eq: $id }, team_id: { _eq: $teamId } }, limit: 1) { ${agentFields} } }`,
+    variables: { id: agentId, teamId },
   });
-  const row = result.body.data?.agents_by_pk;
+  const row = result.body.data?.agents[0] ?? null;
   return row ? mapAgent(row) : null;
 }
 
 export async function updateAgent(agentId: string, input: AgentInput) {
-  const nhost = await createServerNhostClient();
-  const result = await nhost.graphql.request<{ update_agents_by_pk: AgentRow | null }>({
-    query: `mutation UpdateAgent($id: uuid!, $changes: agents_set_input!) { update_agents_by_pk(pk_columns: { id: $id }, _set: $changes) { ${agentFields} } }`,
+  const [nhost, teamId] = await Promise.all([Promise.resolve(createAdminNhostClient()), currentTeamId()]);
+  const result = await nhost.graphql.request<{ update_agents: { returning: AgentRow[] } }>({
+    query: `mutation UpdateAgent($id: uuid!, $teamId: uuid!, $changes: agents_set_input!) { update_agents(where: { id: { _eq: $id }, team_id: { _eq: $teamId } }, _set: $changes) { returning { ${agentFields} } } }`,
     variables: {
       changes: {
         max_cost_cents: input.maxCostCents,
@@ -112,17 +131,18 @@ export async function updateAgent(agentId: string, input: AgentInput) {
         temperature: input.temperature,
       },
       id: agentId,
+      teamId,
     },
   });
-  const row = result.body.data?.update_agents_by_pk;
+  const row = result.body.data?.update_agents.returning[0] ?? null;
   return row ? mapAgent(row) : null;
 }
 
 export async function deleteAgent(agentId: string) {
-  const nhost = await createServerNhostClient();
-  const result = await nhost.graphql.request<{ delete_agents_by_pk: { id: string } | null }>({
-    query: 'mutation DeleteAgent($id: uuid!) { delete_agents_by_pk(id: $id) { id } }',
-    variables: { id: agentId },
+  const [nhost, teamId] = await Promise.all([Promise.resolve(createAdminNhostClient()), currentTeamId()]);
+  const result = await nhost.graphql.request<{ delete_agents: { affected_rows: number } }>({
+    query: 'mutation DeleteAgent($id: uuid!, $teamId: uuid!) { delete_agents(where: { id: { _eq: $id }, team_id: { _eq: $teamId } }) { affected_rows } }',
+    variables: { id: agentId, teamId },
   });
-  return result.body.data?.delete_agents_by_pk !== null;
+  return (result.body.data?.delete_agents.affected_rows ?? 0) > 0;
 }
