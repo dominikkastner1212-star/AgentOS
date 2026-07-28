@@ -3,6 +3,7 @@ import 'server-only';
 import { requireUser } from '@/lib/auth';
 import { agentRoleSchema, type AgentInput } from '@/lib/domain/agent-schema';
 import type { Agent } from '@/lib/domain/types';
+import { ensureAgentosSchemaTracked } from '@/lib/nhost/metadata';
 import { createAdminNhostClient } from '@/lib/nhost/server';
 
 type AgentRow = {
@@ -45,6 +46,7 @@ function mapAgent(row: AgentRow): Agent {
 }
 
 async function currentTeamId() {
+  await ensureAgentosSchemaTracked();
   const [nhost, user] = await Promise.all([Promise.resolve(createAdminNhostClient()), requireUser()]);
   const result = await nhost.graphql.request<{ team_members: Array<{ team_id: string }> }>({
     query: 'query CurrentTeam($userId: uuid!) { team_members(where: { user_id: { _eq: $userId } }, limit: 1) { team_id } }',
