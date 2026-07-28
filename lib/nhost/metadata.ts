@@ -34,7 +34,7 @@ function metadataUrl() {
     throw new Error('Nhost public configuration is incomplete.');
   }
 
-  return `https://${subdomain}.graphql.${region}.nhost.run/v1/metadata`;
+  return `https://${subdomain}.hasura.${region}.nhost.run/v1/metadata`;
 }
 
 function adminHeaders() {
