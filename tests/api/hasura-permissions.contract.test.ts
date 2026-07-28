@@ -105,7 +105,7 @@ const hasIntegrationFixture = Boolean(
 );
 
 describe('Nhost schema and Hasura team-boundary contract', () => {
-  it('defines the complete AgentOS data model with vector-capable knowledge tables', async () => {
+  it('defines the complete AgentOS data model with fixed-size embedding arrays for Nhost Cloud', async () => {
     const schema = await readContractArtifact(schemaMigrationPath);
 
     for (const table of [
@@ -126,8 +126,8 @@ describe('Nhost schema and Hasura team-boundary contract', () => {
       expect(schema).toContain(`CREATE TABLE public.${table}`);
     }
 
-    expect(schema).toContain('embedding vector(1536)');
-    expect(schema).toContain('USING hnsw (embedding vector_cosine_ops)');
+    expect(schema).toContain('embedding real[] NOT NULL CHECK (cardinality(embedding) = 1536)');
+    expect(schema).not.toContain('CREATE EXTENSION IF NOT EXISTS vector');
   });
 
   it('limits semantic search to the requested team, authenticated membership and a safe result range', async () => {
@@ -162,7 +162,8 @@ describe('Nhost schema and Hasura team-boundary contract', () => {
 
     expect(schema).toContain('UNIQUE (team_id, id)');
     expect(schema).toContain('FOREIGN KEY (team_id, parent_task_id) REFERENCES public.tasks(team_id, id)');
-    expect(schema).toContain('ON DELETE SET NULL (parent_task_id)');
+    expect(schema).toContain('CREATE OR REPLACE FUNCTION public.detach_child_tasks()');
+    expect(schema).toContain('FOREIGN KEY (team_id, parent_task_id) REFERENCES public.tasks(team_id, id) ON DELETE RESTRICT');
     expect(schema).not.toContain('parent_task_id uuid REFERENCES public.tasks(id)');
   });
 
