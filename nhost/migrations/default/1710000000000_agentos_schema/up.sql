@@ -1,7 +1,4 @@
-SET ROLE postgres;
-
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE TYPE public.task_status AS ENUM ('backlog', 'queued', 'running', 'blocked', 'awaiting_approval', 'completed', 'failed', 'cancelled');
 CREATE TYPE public.run_status AS ENUM ('queued', 'running', 'completed', 'failed', 'cancelled');
@@ -19,6 +16,19 @@ AS $$
 BEGIN
   NEW.updated_at = timezone('utc', now());
   RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.detach_child_tasks()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  UPDATE public.tasks
+  SET parent_task_id = NULL
+  WHERE team_id = OLD.team_id
+    AND parent_task_id = OLD.id;
+  RETURN OLD;
 END;
 $$;
 
@@ -99,7 +109,7 @@ CREATE TABLE public.tasks (
   updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   FOREIGN KEY (team_id, agent_id) REFERENCES public.agents(team_id, id) ON DELETE RESTRICT,
   UNIQUE (team_id, id),
-  FOREIGN KEY (team_id, parent_task_id) REFERENCES public.tasks(team_id, id) ON DELETE SET NULL (parent_task_id),
+  FOREIGN KEY (team_id, parent_task_id) REFERENCES public.tasks(team_id, id) ON DELETE RESTRICT,
   CHECK ((status = 'completed' AND completed_at IS NOT NULL) OR status <> 'completed')
 );
 
@@ -146,7 +156,7 @@ CREATE TABLE public.memories (
   agent_id uuid,
   content text NOT NULL CHECK (char_length(trim(content)) > 0),
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(metadata) = 'object'),
-  embedding vector(1536) NOT NULL,
+  embedding real[] NOT NULL CHECK (cardinality(embedding) = 1536),
   created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   FOREIGN KEY (team_id, agent_id) REFERENCES public.agents(team_id, id) ON DELETE RESTRICT
@@ -175,7 +185,7 @@ CREATE TABLE public.knowledge_chunks (
   source_id uuid NOT NULL,
   position integer NOT NULL CHECK (position >= 0),
   content text NOT NULL CHECK (char_length(trim(content)) > 0),
-  embedding vector(1536) NOT NULL,
+  embedding real[] NOT NULL CHECK (cardinality(embedding) = 1536),
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(metadata) = 'object'),
   created_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
   updated_at timestamptz NOT NULL DEFAULT timezone('utc', now()),
@@ -226,14 +236,12 @@ CREATE INDEX run_steps_run_sequence_idx ON public.run_steps (team_id, run_id, se
 CREATE INDEX approvals_team_status_idx ON public.approvals (team_id, status, created_at ASC);
 CREATE INDEX knowledge_sources_team_status_idx ON public.knowledge_sources (team_id, status);
 CREATE INDEX knowledge_chunks_team_source_idx ON public.knowledge_chunks (team_id, source_id, position);
-CREATE INDEX memories_embedding_hnsw_idx ON public.memories USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
-CREATE INDEX knowledge_chunks_embedding_hnsw_idx ON public.knowledge_chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
-
 CREATE TRIGGER profiles_set_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 CREATE TRIGGER teams_set_updated_at BEFORE UPDATE ON public.teams FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 CREATE TRIGGER team_members_set_updated_at BEFORE UPDATE ON public.team_members FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 CREATE TRIGGER agents_set_updated_at BEFORE UPDATE ON public.agents FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 CREATE TRIGGER agent_tools_set_updated_at BEFORE UPDATE ON public.agent_tools FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+CREATE TRIGGER tasks_detach_children BEFORE DELETE ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.detach_child_tasks();
 CREATE TRIGGER tasks_set_updated_at BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 CREATE TRIGGER task_runs_set_updated_at BEFORE UPDATE ON public.task_runs FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 CREATE TRIGGER run_steps_set_updated_at BEFORE UPDATE ON public.run_steps FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
