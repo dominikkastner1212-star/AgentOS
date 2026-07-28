@@ -57,10 +57,19 @@ async function metadataRequest<T>(body: unknown): Promise<T> {
     method: 'POST',
   });
 
-  const payload = (await response.json().catch(() => null)) as T | { error?: string; message?: string } | null;
+  const rawPayload = await response.text();
+  let payload: T | { error?: string; message?: string } | null = null;
+  try {
+    payload = rawPayload ? JSON.parse(rawPayload) : null;
+  } catch {
+    payload = null;
+  }
   if (!response.ok) {
-    const message = payload && typeof payload === 'object' && 'message' in payload ? payload.message : null;
-    throw new Error(`Nhost metadata request failed${message ? `: ${message}` : ''}`);
+    const message = payload && typeof payload === 'object'
+      ? ('message' in payload ? payload.message : 'error' in payload ? payload.error : null)
+      : null;
+    const detail = message ?? rawPayload.slice(0, 300);
+    throw new Error(`Nhost metadata request failed (${response.status})${detail ? `: ${detail}` : ''}`);
   }
 
   return payload as T;
